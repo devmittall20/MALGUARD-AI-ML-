@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from malguard.core import FEATURES, extract_features, train_model, predict_file
+from malguard.core import MAX_FILE_SIZE_BYTES, FEATURES, extract_features, train_model, predict_file
 
 def test_extract_features_hash_entropy(tmp_path):
     sample = tmp_path / "sample.bin"
@@ -37,3 +37,12 @@ def test_train_and_predict_contract(tmp_path):
     assert result["verdict"] in ("Benign-like", "Malicious-like")
     assert 0 <= result["malicious_probability"] <= 1
     assert len(result["top_model_features"]) > 0
+
+
+def test_oversized_file_rejected_without_reading(tmp_path):
+    sample = tmp_path / "oversized.bin"
+    with sample.open("wb") as stream:
+        stream.seek(MAX_FILE_SIZE_BYTES)
+        stream.write(b"x")
+    with pytest.raises(ValueError, match="analysis limit"):
+        extract_features(sample)
