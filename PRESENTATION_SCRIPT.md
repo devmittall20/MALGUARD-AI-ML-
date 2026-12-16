@@ -1,47 +1,57 @@
-# MalGuard-XAI: Final Presentation Script
+# MalGuard-XAI 2.0 — Presentation Script
+## Static PE analysis and machine-learning triage
 
-## 1. Introduction (2 mins)
-**Speaker:** 
-"Hello everyone. Today, we are presenting **MalGuard-XAI**, a next-generation automated threat analysis pipeline. 
-Traditional antivirus relies heavily on static signatures—if a piece of malware is packed or encrypted, the signature changes, and traditional AV fails. Even when it detects something, the alert is opaque: it just says 'Threat Blocked'.
+### 1. Introduction
 
-MalGuard-XAI solves this by combining a multimodal machine learning ensemble with generative AI reasoning. We not only detect highly obfuscated zero-day threats, but we explain exactly *why* it's a threat using SHAP and Anthropic's Claude API."
+“Hello everyone. Today I am presenting MalGuard-XAI, an academic cybersecurity project for static analysis and machine-learning triage of Windows executable files.
 
----
+Traditional signature-based detection can struggle when files are modified, packed, or unfamiliar. MalGuard explores a complementary approach: it extracts static file and PE metadata, applies a trained machine-learning model, and provides a score that can help prioritize further review.
 
-## 2. Architecture Overview (3 mins)
-**Speaker:** 
-"Let’s look under the hood. Our pipeline operates in 5 distinct stages:
-1. **Extraction:** We extract 105 static features, a 50-token API call sequence, and a 1024-byte header vector directly from the binary.
-2. **Machine Learning:** We feed this into a 5-model soft-voting ensemble. This includes Random Forest, XGBoost, and Gradient Boosting for static features, plus a PyTorch LSTM for API sequences and a 1D CNN for raw bytes.
-3. **SHAP XAI:** We calculate SHAP values to identify the local features driving the classification.
-4. **Claude AI:** We pass the ML output and features to Anthropic's Claude, which acts as a virtual SOC analyst, deducing the malware family and generating behavioral Indicators of Compromise (IOCs).
-5. **Reporting:** Everything is packaged into a downloadable PDF."
+An important design choice is that the current analyzer reads file bytes and metadata only. It does not execute the file.”
 
----
+### 2. Problem statement and objective
 
-## 3. Live Demo - Web App (5 mins)
-*(Open the Streamlit App: `streamlit run app.py`)*
+“The objective is to build a reproducible workflow that:
+- Extracts a consistent set of PE-related features.
+- Trains a classifier from labeled benign and malicious examples.
+- Evaluates the model on a held-out split.
+- Allows a user to scan a file through a command-line interface or a Streamlit dashboard.
+- Presents the result with clear limitations rather than treating a model score as certainty.”
 
-**Speaker:**
-"Instead of just talking about it, let's see it in action via our Streamlit Web Demo. 
-I'm going to upload a standard Windows executable, `notepad.exe`."
+### 3. Architecture
 
-*(Upload `notepad.exe` to the Streamlit UI and click "Run Analysis")*
+“The current maintained workflow has these stages:
 
-**Speaker:**
-"Behind the scenes, the PE file is being stripped, analyzed by our 5 PyTorch and Scikit-Learn models, and evaluated by Claude.
+1. **Input validation:** checks that the file exists, is not empty, and is within the configured size limit.
+2. **Static feature extraction:** calculates SHA-256 and entropy and attempts to read PE headers, sections, imports, exports, and selected directory metadata.
+3. **Training:** reads labeled samples from separate benign and malicious folders.
+4. **Machine learning:** applies preprocessing and a class-balanced Random Forest classifier.
+5. **Evaluation:** reports accuracy, precision, recall, F1-score, ROC-AUC, and a confusion matrix on a stratified hold-out set.
+6. **Inference:** checks the saved feature contract and returns a model score and verdict.
+7. **Interface:** makes the workflow available through the CLI and optional Streamlit dashboard.”
 
-As you can see on the dashboard:
-- **Verdict:** Benign. The ensemble correctly identified this as safe with high confidence.
-- **AI Threat Reasoning:** Claude confirms that the static characteristics are consistent with standard compilation profiles.
-- **SHAP Chart:** On the right, the SHAP plot shows that features like `imports_func_count` pushed the model toward a benign verdict.
-- **PDF Report:** Finally, I can click this button to download the automated PDF threat intelligence report, completely ready for a SOC compliance audit."
+### 4. Demonstration
 
----
+“First, I prepare an authorized labeled dataset in the documented folder structure. I train the model using the command shown in the README. After training, I launch the Streamlit dashboard and select the saved model bundle.
 
-## 4. Conclusion & Q&A (2 mins)
-**Speaker:**
-"By bridging the gap between raw binary analysis and human-readable reporting, MalGuard-XAI significantly reduces the cognitive load on SOC analysts and accelerates incident response timelines. 
+I then choose a file that I am authorized to inspect and run the static analysis. The dashboard displays the model verdict, malicious-like score, SHA-256 digest, and global feature-importance information.
 
-Thank you for your time. I'll now open the floor for any questions."
+These results are model outputs, not proof that a file is safe or infected. The global feature-importance values describe the model overall; they are not a causal explanation for this individual file.”
+
+### 5. Testing and engineering
+
+“The project includes automated tests for feature extraction, hashing and entropy, empty and oversized file handling, model training and inference, and invalid training datasets.
+
+GitHub Actions runs the package installation, compilation, CLI smoke check, Streamlit check, and pytest suite. This helps catch regressions whenever code is pushed or a pull request is updated.”
+
+### 6. Limitations and future work
+
+“The current version is a static analysis baseline, not a complete antivirus product. Static features cannot observe runtime behavior and may not reliably identify packed, obfuscated, or previously unseen files. The model can produce false positives and false negatives, and its scores are not calibrated infection probabilities.
+
+Future work includes cross-validation, independent external evaluation, dataset deduplication, score calibration, improved per-file explanations, and richer diagnostics.”
+
+### 7. Conclusion
+
+“MalGuard-XAI demonstrates an end-to-end engineering workflow for static PE feature extraction, machine-learning training, evaluation, and user-facing triage. Its focus is reproducibility, a consistent feature contract, automated testing, and transparent communication of limitations.
+
+Thank you.”
