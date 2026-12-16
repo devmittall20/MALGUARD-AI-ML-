@@ -13,6 +13,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024  # 100 MiB safety limit for uploads and static parsing
+
 FEATURES = [
     "file_size", "file_entropy", "header_machine", "header_sections",
     "header_timestamp", "header_characteristics", "entry_point",
@@ -36,6 +38,8 @@ def extract_features(file_path: str | Path) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(str(path))
     size = path.stat().st_size
+    if size > MAX_FILE_SIZE_BYTES:
+        raise ValueError(f"File exceeds the {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MiB analysis limit.")
     if size == 0:
         raise ValueError("The uploaded file is empty.")
     digest = hashlib.sha256()
