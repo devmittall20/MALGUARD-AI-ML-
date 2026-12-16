@@ -22,8 +22,9 @@ if uploaded and st.button("Analyze file", type="primary"):
         left.metric("Model verdict", result["verdict"])
         right.metric("Malicious-like probability", f'{result["malicious_probability"]:.1%}')
         st.code(f"SHA-256: {result['sha256']}")
-        st.subheader("Most influential model features")
-        st.dataframe(result["top_model_features"], use_container_width=True)
+        st.subheader("Global model feature importance")
+        st.caption("These scores describe overall model behavior; they are not per-file causal explanations.")
+        st.dataframe(result["global_feature_importance"], use_container_width=True)
         st.info(result["limitations"])
     except Exception as exc:
         st.error(f"Analysis could not be completed: {exc}")
