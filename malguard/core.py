@@ -132,8 +132,8 @@ def train_model(data: pd.DataFrame, model_path: str | Path, random_state: int = 
     if y.nunique() != 2 or len(y) < 10:
         raise ValueError("Need at least 10 labeled samples and both classes (0=benign, 1=malicious).")
     class_counts = y.value_counts()
-    if int(class_counts.min()) < 2:
-        raise ValueError("Each class needs at least 2 samples for a stratified train/test split.")
+    if int(class_counts.min()) < 5:
+        raise ValueError("Each class needs at least 5 samples so the stratified holdout can evaluate both classes reliably.")
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=random_state, stratify=y)
     estimator = Pipeline([
