@@ -127,6 +127,9 @@ def train_model(data: pd.DataFrame, model_path: str | Path, random_state: int = 
     y = labels.loc[valid].astype(int)
     if y.nunique() != 2 or len(y) < 10:
         raise ValueError("Need at least 10 labeled samples and both classes (0=benign, 1=malicious).")
+    class_counts = y.value_counts()
+    if int(class_counts.min()) < 2:
+        raise ValueError("Each class needs at least 2 samples for a stratified train/test split.")
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=random_state, stratify=y)
     estimator = Pipeline([
@@ -170,7 +173,7 @@ def predict_file(file_path: str | Path, model_path: str | Path) -> dict[str, Any
         "malicious_probability": probability,
         "verdict": "Malicious-like" if probability >= bundle["threshold"] else "Benign-like",
         "threshold": bundle["threshold"],
-        "top_model_features": [{"feature": name, "importance": float(importance), "value": float(value)}
-                               for name, importance, value in top],
+        "global_feature_importance": [{"feature": name, "importance": float(importance), "value": float(value)}
+                                      for name, importance, value in top],
         "limitations": "Static ML triage only; not proof of safety or infection. Never execute unknown files.",
     }
