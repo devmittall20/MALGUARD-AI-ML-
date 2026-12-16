@@ -6,17 +6,18 @@ __pycache__/
 venv/
 ENV/
 env/
+.pytest_cache/
 
-# Environment Variables
+# Environment variables and secrets
 .env
 .env.*
 
-# Project Specific
+# Generated artifacts / sensitive samples
 models/*.pkl
 models/*.pth
+models/*.joblib
+data/raw/
 data/processed/
 reports/*.pdf
 reports/*.png
 reports/*.json
-data/raw/
-.pytest_cache/
