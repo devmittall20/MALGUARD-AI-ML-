@@ -2,7 +2,7 @@
 import os
 import tempfile
 import streamlit as st
-from .core import predict_file
+from malguard.core import predict_file
 
 st.set_page_config(page_title="MalGuard | Static Malware Triage", page_icon="🛡️", layout="wide")
 st.title("🛡️ MalGuard — Explainable Static PE Triage")
