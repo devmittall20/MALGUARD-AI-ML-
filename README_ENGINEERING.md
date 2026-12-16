@@ -16,13 +16,7 @@ This upgrade adds a clean, self-contained workflow under `malguard/` without del
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-pip install -e .
-```
-
-Install PE parsing support (already listed in requirements):
-```bash
-pip install pefile
+pip install -e ".[test,ui]"
 ```
 
 ## Prepare real labeled data
