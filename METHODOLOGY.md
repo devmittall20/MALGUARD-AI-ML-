@@ -1,55 +1,92 @@
-# MalGuard-XAI: Automated Threat Analysis Pipeline
-## Project Methodology & Final Report
+# MalGuard-XAI 2.0 — Methodology
+## Current maintained engineering workflow
 
----
+## 1. Project objective
 
-### 1. Introduction
-MalGuard-XAI is an advanced, fully-automated malware analysis pipeline designed to overcome the limitations of traditional signature-based antivirus solutions. It integrates static feature extraction, a 5-model machine learning ensemble, eXplainable AI (XAI) using SHAP, and a generative AI reasoning layer powered by Anthropic's Claude. The system analyzes Windows Portable Executable (PE) files and produces human-readable, actionable threat intelligence reports.
+MalGuard-XAI is an academic prototype for static triage of Windows Portable Executable (PE) files. The maintained implementation extracts metadata from files without executing them, trains a machine-learning classifier from labeled examples, and reports a model score for a file under review.
 
----
+This document describes the current `malguard/` package. Earlier research modules in the repository may contain experimental designs that are not part of this maintained workflow.
 
-### 2. Architecture & Pipeline Flow
-The pipeline operates autonomously via the CLI or the Streamlit Web UI, passing the target PE file through 5 distinct stages:
+## 2. Processing pipeline
 
-1. **Feature Extraction (Stage 1):** Uses `pefile` and `yara-python` to extract 105 static features (entropy, sections, imports), a 50-token API call sequence, and a 1024-length normalized raw byte header vector.
-2. **Machine Learning Ensemble (Stage 2 & 4):** A custom soft-voting ensemble comprising 5 models:
-   - *Classical Models (Static Features):* Random Forest (GridSearchCV tuned), XGBoost (GridSearchCV tuned), Gradient Boosting.
-   - *Deep Learning (Sequential & Raw Bytes):* PyTorch LSTM (API Call sequences), PyTorch 1D CNN (Raw byte arrays).
-3. **Explainable AI (Stage 3):** SHAP (SHapley Additive exPlanations) TreeExplainer computes local feature attributions on the classical models to identify exactly which features pushed the model toward a "Malicious" or "Benign" verdict.
-4. **Claude AI Reasoning (Stage 5):** The ML outputs and extracted features are fed to the Anthropic Claude API (with a deterministic mock fallback). Claude acts as a Senior Security Analyst, deducing the specific malware family (e.g., RAT, Ransomware), explaining the threat narratively, generating behavioral IOCs, and offering remediation advice.
-5. **Reporting Layer:** A unified PDF report is dynamically generated using `reportlab`, containing the verdict, SHAP charts, Claude's analysis, and a consolidated table of IOCs.
+1. **Input validation:** confirm that the input path exists, is a file, is non-empty, and does not exceed the 100 MiB analysis limit.
+2. **Static extraction:** read file bytes, calculate SHA-256 and whole-file entropy, and attempt PE metadata parsing with `pefile`.
+3. **Feature construction:** populate the fixed 24-feature schema used by both training and inference.
+4. **Dataset labeling:** read files from `data/raw/benign/` and `data/raw/malicious/`; folder names define labels 0 and 1.
+5. **Training validation:** require both classes, at least 10 valid rows overall, and at least 5 rows per class.
+6. **Model training:** use a stratified 80/20 train/test split, median imputation, standardization, and a class-balanced Random Forest.
+7. **Evaluation:** report accuracy, precision, recall, F1, ROC-AUC, confusion matrix, and test-set size on the held-out split.
+8. **Model persistence:** save the estimator, feature schema, threshold, metrics, and format version together.
+9. **Inference:** extract the same features from a new file, verify the model feature contract, and produce a malicious-like score and model verdict.
 
----
+## 3. Feature groups
 
-### 3. Data Pipeline & Benchmarking
-The system was trained on a high-fidelity synthetic dataset generated to mirror real-world threat patterns.
-- **Benign Profiles:** Low entropy (<6.0), standard compiler imports, clean YARA scans.
-- **Malicious Profiles:** High entropy (>7.0) indicating packing/encryption, injection API patterns (`VirtualAlloc` → `WriteProcessMemory` → `CreateRemoteThread`), and specific YARA matches (`anti_debugging`, `crypto_signatures`).
+The 24 numerical features cover:
+- File size, whole-file entropy, and MZ signature validity
+- PE machine, section count, timestamp, and characteristics
+- Optional-header entry point, image base, subsystem, DLL characteristics, and image size
+- Import DLL count, imported function count, and export count
+- Section entropy statistics, raw-size total, executable-section count, and writable-section count
+- Debug, TLS, and certificate/signature directory indicators
 
-**Ensemble Performance (750-sample Test Set):**
-| Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
-|-------|----------|-----------|--------|----------|---------|
-| Random Forest | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| XGBoost | 0.9987 | 1.0000 | 0.9973 | 0.9987 | 1.0000 |
-| Gradient Boosting | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| LSTM (API Sequences) | 0.9973 | 1.0000 | 0.9947 | 0.9973 | 1.0000 |
-| CNN (Raw Bytes) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| **Voting Ensemble** | **1.0000** | **1.0000** | **1.0000** | **1.0000** | **1.0000** |
+The schema is defined centrally in `malguard/core.py`. Training and inference use the same ordered feature list to prevent incompatible columns from silently entering the model.
 
-*Note: Perfect evaluation metrics are a byproduct of the strictly separated synthetic data distributions used in this prototype phase. Real-world in-the-wild benchmarking would yield more variance.*
+## 4. Model and evaluation
 
-**Baseline Comparison:**
-Traditional AV relies heavily on static hash databases and deterministic YARA signatures. MalGuard-XAI outpaces this baseline by utilizing behavioral sequences (LSTM) and structural anomalies (CNN/RF) to detect zero-day or heavily obfuscated payloads that lack known signatures. Furthermore, standard AV produces opaque binary alerts ("Threat Blocked"), whereas MalGuard-XAI generates a granular, understandable threat narrative for security operations center (SOC) teams.
+The current classifier is a scikit-learn Pipeline containing:
+- Median imputation
+- Standard scaling
+- A Random Forest classifier with class-balanced subsampling
 
----
+A deterministic random state is used for the hold-out split and estimator. The 0.5 decision threshold is a baseline setting, not a validated operational threshold.
 
-### 4. Technical Stack
-- **Languages/Frameworks:** Python 3, PyTorch, Scikit-Learn, XGBoost
-- **Analysis:** pefile, yara-python, SHAP
-- **Generative AI:** Anthropic Claude API
-- **UI & Reporting:** Streamlit, ReportLab
+Metrics from a hold-out split describe performance only on that test subset. They do not establish generalization to new organizations, time periods, malware families, or independently collected datasets. Duplicate samples, mislabeled records, source bias, and data leakage can inflate evaluation results. Independent validation and cross-validation are future work.
 
----
+No real-world benchmark result is claimed in this methodology.
 
-### 5. Conclusion
-MalGuard-XAI successfully demonstrates the viability of multimodal machine learning and LLM reasoning in automated malware triage. By bridging the gap between raw binary analysis and human-readable reporting, it significantly reduces the cognitive load on SOC analysts and accelerates incident response timelines.
+## 5. Explainability
+
+The application reports global Random Forest feature-importance scores. These summarize feature usage across the fitted model. They are not local SHAP explanations and do not establish a causal reason for an individual file's prediction.
+
+## 6. Safety and limitations
+
+- The analyzer reads file bytes and metadata; it does not execute the target.
+- Static inspection does not provide dynamic behavior, network activity, or runtime observations.
+- PE parser errors or unavailable metadata can reduce feature quality.
+- Static metadata may not reliably distinguish packed, obfuscated, novel, or benign-but-unusual files.
+- Model scores are not calibrated probabilities of infection.
+- False positives and false negatives are expected.
+- The project is an academic triage baseline, not endpoint protection.
+
+Use only authorized files and properly licensed datasets. Store samples in isolated, non-executing locations and never execute an unknown file based on a “Benign-like” result.
+
+## 7. Reproducibility
+
+Install the project and optional tooling:
+
+```bash
+python -m pip install -e ".[test,ui]"
+```
+
+Train:
+
+```bash
+python -m malguard.cli train --data-dir data --model models/malguard.joblib
+```
+
+Test:
+
+```bash
+pytest -q --import-mode=importlib
+```
+
+The repository's GitHub Actions workflow runs installation, compilation, CLI smoke checks, Streamlit availability, and pytest.
+
+## 8. Future improvements
+
+- Cross-validation and independent external test sets
+- Dataset provenance tracking, duplicate detection, and leakage prevention
+- Calibrated scores and threshold selection
+- More robust per-file explanation methods
+- Better PE parser diagnostics and structured logging
+- Reproducible, harmless demonstration fixtures
