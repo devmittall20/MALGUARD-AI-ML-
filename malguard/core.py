@@ -175,5 +175,8 @@ def predict_file(file_path: str | Path, model_path: str | Path) -> dict[str, Any
         "threshold": bundle["threshold"],
         "global_feature_importance": [{"feature": name, "importance": float(importance), "value": float(value)}
                                       for name, importance, value in top],
+        # Backward-compatible key used by existing tests and integrations.
+        "top_model_features": [{"feature": name, "importance": float(importance), "value": float(value)}
+                               for name, importance, value in top],
         "limitations": "Static ML triage only; not proof of safety or infection. Never execute unknown files.",
     }
