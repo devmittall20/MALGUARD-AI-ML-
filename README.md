@@ -177,3 +177,7 @@ Never execute an unknown file because the model labels it “Benign-like.”
 - Add model calibration and threshold analysis.
 - Add robust per-file explanation methods with clear caveats.
 - Improve parser diagnostics, structured logging, and dashboard reporting.
+
+## References and attribution
+
+See [REFERENCES.md](REFERENCES.md) for official documentation links, dependency acknowledgements, dataset-provenance notes, and attribution guidance.
