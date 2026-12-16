@@ -9,7 +9,7 @@ This upgrade adds a clean, self-contained workflow under `malguard/` without del
 - Reproducible stratified train/test split, preprocessing pipeline, class-balanced Random Forest, and held-out metrics.
 - A saved model bundle containing the estimator, feature schema, threshold, and evaluation metadata.
 - CLI and optional Streamlit UI with temporary-file cleanup.
-- Automated tests for extraction, empty-file handling, training, and inference.
+- Automated tests for extraction, empty/oversized-file handling, training-data validation, and inference.
 
 ## Setup
 ```bash
@@ -46,7 +46,7 @@ streamlit run malguard/webapp.py
 ## Engineering notes and limitations
 - The feature contract is fixed and checked at inference; incompatible bundles fail loudly instead of silently feeding the wrong columns to a model.
 - If `pefile` is unavailable or PE parsing fails, basic file features are still available, but a model trained on PE features may produce low-quality results. Install dependencies and inspect parser warnings.
-- The probability is a model score, not a calibrated probability of infection. The default 0.5 threshold is a baseline, not a universal security threshold.
+- Global feature-importance scores describe the fitted model overall; they are not per-file causal explanations. The probability is a model score, not a calibrated probability of infection. The default 0.5 threshold is a baseline, not a universal security threshold.
 - Static features cannot reliably identify every packed, obfuscated, novel, or benign-but-unusual executable. False positives and false negatives are expected.
 - This is an academic engineering baseline, not an endpoint protection product. Never execute unknown files based on its verdict.
 - The original legacy modules remain for reference; use the new `malguard` workflow for the consistent end-to-end path.
