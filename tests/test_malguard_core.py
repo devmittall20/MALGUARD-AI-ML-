@@ -46,3 +46,22 @@ def test_oversized_file_rejected_without_reading(tmp_path):
         stream.write(b"x")
     with pytest.raises(ValueError, match="analysis limit"):
         extract_features(sample)
+
+
+def test_training_rejects_missing_label_column():
+    with pytest.raises(ValueError, match="label"):
+        train_model(pd.DataFrame({"file_size": [1, 2]}), "unused.joblib")
+
+
+def test_training_rejects_single_class():
+    rows = [{**{name: 1.0 for name in FEATURES}, "label": 0} for _ in range(10)]
+    with pytest.raises(ValueError, match="both classes"):
+        train_model(pd.DataFrame(rows), "unused.joblib")
+
+
+def test_training_rejects_too_few_samples_per_class():
+    rows = []
+    for label, count in ((0, 8), (1, 2)):
+        rows.extend({**{name: 1.0 for name in FEATURES}, "label": label} for _ in range(count))
+    with pytest.raises(ValueError, match="at least 5 samples"):
+        train_model(pd.DataFrame(rows), "unused.joblib")
