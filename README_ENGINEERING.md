@@ -122,11 +122,7 @@ git clone https://github.com/devmittall20/MALGUARD-AI-ML-.git
 cd MALGUARD-AI-ML-
 ```
 
-If you are working from the engineering feature branch:
-
-```bash
-git checkout feature/engineering-grade-malguard
-```
+The engineering workflow is maintained on the default `main` branch. A separate feature-branch checkout is not required.
 
 ### 2. Create and activate a virtual environment
 
