@@ -94,12 +94,12 @@ def test_prediction_rejects_incompatible_model_bundle(tmp_path):
         predict_file(sample, model_path)
 
 
-def test_training_rejects_invalid_labels():
+def test_training_ignores_invalid_labels(tmp_path):
     rows = []
     for label in (0, 1):
         for _ in range(6):
             rows.append({**{name: 1.0 for name in FEATURES}, "label": label})
     rows.append({**{name: 1.0 for name in FEATURES}, "label": "unknown"})
 
-    metrics = train_model(pd.DataFrame(rows), "unused-model.joblib")
+    metrics = train_model(pd.DataFrame(rows), tmp_path / "model.joblib")
     assert metrics["test_samples"] > 0
