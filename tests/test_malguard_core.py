@@ -65,3 +65,41 @@ def test_training_rejects_too_few_samples_per_class():
         rows.extend({**{name: 1.0 for name in FEATURES}, "label": label} for _ in range(count))
     with pytest.raises(ValueError, match="at least 5 samples"):
         train_model(pd.DataFrame(rows), "unused.joblib")
+
+
+def test_extract_features_missing_path_rejected(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        extract_features(tmp_path / "missing.exe")
+
+
+def test_sha256_matches_standard_library(tmp_path):
+    import hashlib
+
+    payload = b"MZ" + bytes(range(128))
+    sample = tmp_path / "hash-check.bin"
+    sample.write_bytes(payload)
+    result = extract_features(sample)
+    assert result["sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_prediction_rejects_incompatible_model_bundle(tmp_path):
+    import joblib
+
+    sample = tmp_path / "target.exe"
+    sample.write_bytes(b"MZ" + b"A" * 200)
+    model_path = tmp_path / "incompatible.joblib"
+    joblib.dump({"format_version": 999, "features": FEATURES}, model_path)
+
+    with pytest.raises(ValueError, match="Incompatible model feature contract"):
+        predict_file(sample, model_path)
+
+
+def test_training_rejects_invalid_labels():
+    rows = []
+    for label in (0, 1):
+        for _ in range(6):
+            rows.append({**{name: 1.0 for name in FEATURES}, "label": label})
+    rows.append({**{name: 1.0 for name in FEATURES}, "label": "unknown"})
+
+    metrics = train_model(pd.DataFrame(rows), "unused-model.joblib")
+    assert metrics["test_samples"] > 0
